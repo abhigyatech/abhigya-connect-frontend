@@ -11,6 +11,18 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  async rewrites() {
+    return [
+      {
+        source: "/api/v1/:path*",
+        destination: "http://localhost:3001/api/v1/:path*",
+      },
+      {
+        source: "/graphql",
+        destination: "http://localhost:3001/graphql",
+      },
+    ];
+  },
 };
 
 export default nextConfig;
