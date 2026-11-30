@@ -2,6 +2,7 @@
 
 import {
   Eye,
+  Pencil,
   Trash2,
   ExternalLink,
   Phone,
@@ -11,11 +12,12 @@ import {
   FileDown,
   AlertCircle,
 } from "lucide-react";
-import { MetaTemplate } from "./types";
+import { MetaTemplate, hasRejectionReason } from "./types";
 
 interface TemplatesTableProps {
   templates: MetaTemplate[];
   onPreview: (template: MetaTemplate) => void;
+  onEdit: (template: MetaTemplate) => void;
   onDelete: (template: MetaTemplate) => void;
 }
 
@@ -52,7 +54,12 @@ const CATEGORY_COLORS: Record<string, string> = {
   AUTHENTICATION: "bg-purple-50 text-purple-700 border-purple-200",
 };
 
-export function TemplatesTable({ templates, onPreview, onDelete }: TemplatesTableProps) {
+export function TemplatesTable({
+  templates,
+  onPreview,
+  onEdit,
+  onDelete,
+}: TemplatesTableProps) {
   return (
     <div className="bg-white border border-slate-200 rounded-2xl shadow-2xs overflow-hidden">
       <div className="overflow-x-auto">
@@ -73,6 +80,7 @@ export function TemplatesTable({ templates, onPreview, onDelete }: TemplatesTabl
               const bodyComp = template.components.find((c) => c.type === "BODY");
               const buttonsComp = template.components.find((c) => c.type === "BUTTONS");
               const buttonCount = buttonsComp?.buttons?.length || 0;
+              const isEditable = template.status !== "PENDING";
               const currentStatus = STATUS_COLORS[template.status] || {
                 bg: "bg-slate-100 border-slate-200",
                 text: "text-slate-700",
@@ -91,10 +99,12 @@ export function TemplatesTable({ templates, onPreview, onDelete }: TemplatesTabl
                       <span className="font-mono font-bold text-slate-900 group-hover:text-orange-700 transition-colors">
                         {template.name}
                       </span>
-                      {template.rejected_reason && (
+                      {hasRejectionReason(template) && (
                         <span className="inline-flex items-center gap-1 text-[10px] font-medium text-rose-600">
                           <AlertCircle className="w-3 h-3 shrink-0" />
-                          <span className="truncate max-w-[200px]">Rejection note attached</span>
+                          <span className="truncate max-w-[200px]">
+                            {template.rejected_reason}
+                          </span>
                         </span>
                       )}
                     </div>
@@ -174,10 +184,25 @@ export function TemplatesTable({ templates, onPreview, onDelete }: TemplatesTabl
                       <button
                         type="button"
                         onClick={() => onPreview(template)}
-                        className="py-1.5 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                        className="py-1.5 px-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                        title="View details & WhatsApp preview"
                       >
                         <Eye className="w-3.5 h-3.5 text-orange-500" />
                         <span>Details</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={!isEditable}
+                        onClick={() => onEdit(template)}
+                        className="p-1.5 rounded-xl border border-slate-200 bg-white hover:bg-orange-50 text-slate-500 hover:text-orange-600 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                        title={
+                          isEditable
+                            ? "Edit template"
+                            : "Templates in review cannot be edited"
+                        }
+                      >
+                        <Pencil className="w-4 h-4" />
                       </button>
 
                       <button

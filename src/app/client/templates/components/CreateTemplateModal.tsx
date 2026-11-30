@@ -7,24 +7,21 @@ import {
   HelpCircle,
   Send,
   Loader2,
-  CheckCheck,
-  Image as ImageIcon,
-  Video,
-  FileDown,
-  ExternalLink,
-  Phone,
-  MessageSquare,
+  Pencil,
 } from "lucide-react";
 import {
   LANGUAGES,
+  MetaTemplate,
   TemplateButton,
   TemplateComponent,
   WabaIntegration,
 } from "./types";
+import { WhatsAppPreview } from "./WhatsAppPreview";
 
 interface CreateTemplateModalProps {
   token: string;
   selectedIntegration: WabaIntegration;
+  editingTemplate?: MetaTemplate | null;
   outfitClassName: string;
   onClose: () => void;
   onSuccess: (message: string) => void;
@@ -34,22 +31,44 @@ interface CreateTemplateModalProps {
 export function CreateTemplateModal({
   token,
   selectedIntegration,
+  editingTemplate,
   outfitClassName,
   onClose,
   onSuccess,
   onError,
 }: CreateTemplateModalProps) {
+  const isEditing = Boolean(editingTemplate);
+
+  const initialHeader = editingTemplate?.components.find((c) => c.type === "HEADER");
+  const initialBody = editingTemplate?.components.find((c) => c.type === "BODY");
+  const initialFooter = editingTemplate?.components.find((c) => c.type === "FOOTER");
+  const initialButtons = editingTemplate?.components.find((c) => c.type === "BUTTONS");
+
+  const initialVarExamples: Record<string, string> = {};
+  if (initialBody?.example?.body_text?.[0]) {
+    initialBody.example.body_text[0].forEach((val, idx) => {
+      initialVarExamples[String(idx + 1)] = val;
+    });
+  }
+
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const [formName, setFormName] = useState("");
-  const [formCategory, setFormCategory] = useState<"MARKETING" | "UTILITY" | "AUTHENTICATION">("MARKETING");
-  const [formLanguage, setFormLanguage] = useState("en_US");
-  const [formHeaderType, setFormHeaderType] = useState<"NONE" | "TEXT" | "IMAGE" | "VIDEO" | "DOCUMENT">("NONE");
-  const [formHeaderText, setFormHeaderText] = useState("");
-  const [formBodyText, setFormBodyText] = useState("");
-  const [formFooterText, setFormFooterText] = useState("");
-  const [formButtons, setFormButtons] = useState<TemplateButton[]>([]);
-  const [formVariableExamples, setFormVariableExamples] = useState<Record<string, string>>({});
+  const [formName, setFormName] = useState(editingTemplate?.name || "");
+  const [formCategory, setFormCategory] = useState<"MARKETING" | "UTILITY" | "AUTHENTICATION">(
+    editingTemplate?.category || "MARKETING"
+  );
+  const [formLanguage, setFormLanguage] = useState(editingTemplate?.language || "en_US");
+  const [formHeaderType, setFormHeaderType] = useState<"NONE" | "TEXT" | "IMAGE" | "VIDEO" | "DOCUMENT">(
+    initialHeader ? initialHeader.format || "TEXT" : "NONE"
+  );
+  const [formHeaderText, setFormHeaderText] = useState(initialHeader?.text || "");
+  const [formBodyText, setFormBodyText] = useState(initialBody?.text || "");
+  const [formFooterText, setFormFooterText] = useState(initialFooter?.text || "");
+  const [formButtons, setFormButtons] = useState<TemplateButton[]>(
+    initialButtons?.buttons ? initialButtons.buttons.map((b) => ({ ...b })) : []
+  );
+  const [formVariableExamples, setFormVariableExamples] =
+    useState<Record<string, string>>(initialVarExamples);
 
   const detectedVariables = useMemo(() => {
     const matches = formBodyText.match(/{{\s*(\d+)\s*}}/g) || [];
@@ -106,12 +125,12 @@ export function CreateTemplateModal({
     );
   };
 
-  const handleCreateTemplate = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!token || !selectedIntegration) return;
 
     const trimmedName = formName.trim().toLowerCase().replace(/\s+/g, "_");
-    if (!trimmedName || !/^[a-z0-9_]+$/.test(trimmedName)) {
+    if (!isEditing && (!trimmedName || !/^[a-z0-9_]+$/.test(trimmedName))) {
       onError("Template name must contain only lowercase letters, numbers, and underscores (e.g., welcome_offer_1).");
       return;
     }
@@ -173,29 +192,47 @@ export function CreateTemplateModal({
       setIsSubmitting(true);
       onError(null);
 
-      const res = await fetch("/api/v1/waba/templates", {
-        method: "POST",
+      const url = isEditing && editingTemplate
+        ? `/api/v1/waba/templates/${selectedIntegration.id}/${editingTemplate.id}`
+        : "/api/v1/waba/templates";
+
+      const res = await fetch(url, {
+        method: isEditing ? "PATCH" : "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({
-          integrationId: selectedIntegration.id,
-          name: trimmedName,
-          category: formCategory,
-          language: formLanguage,
-          components: componentsPayload,
-        }),
+        body: JSON.stringify(
+          isEditing
+            ? {
+                category: formCategory,
+                components: componentsPayload,
+              }
+            : {
+                integrationId: selectedIntegration.id,
+                name: trimmedName,
+                category: formCategory,
+                language: formLanguage,
+                components: componentsPayload,
+              }
+        ),
       });
 
       const resData = await res.json();
       if (!res.ok) {
-        throw new Error(resData.message || "Failed to create template on Meta");
+        throw new Error(
+          resData.message ||
+            (isEditing ? "Failed to update template on Meta" : "Failed to create template on Meta")
+        );
       }
 
-      onSuccess(`Template "${trimmedName}" submitted to Meta successfully! Approval usually takes a few minutes.`);
+      onSuccess(
+        isEditing
+          ? `Template "${editingTemplate?.name}" updated and re-submitted to Meta!`
+          : `Template "${trimmedName}" submitted to Meta successfully! Approval usually takes a few minutes.`
+      );
     } catch (err) {
-      onError(err instanceof Error ? err.message : "Error creating template");
+      onError(err instanceof Error ? err.message : "Error saving template");
     } finally {
       setIsSubmitting(false);
     }
@@ -207,14 +244,16 @@ export function CreateTemplateModal({
         <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/50">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center">
-              <Sparkles className="w-4 h-4" />
+              {isEditing ? <Pencil className="w-4 h-4" /> : <Sparkles className="w-4 h-4" />}
             </div>
             <div>
               <h3 className={`${outfitClassName} text-base font-bold text-slate-900`}>
-                Create WhatsApp Template
+                {isEditing ? "Edit WhatsApp Template" : "Create WhatsApp Template"}
               </h3>
               <p className="text-[11px] text-slate-500">
-                Templates are reviewed and approved directly by Meta for compliance.
+                {isEditing
+                  ? "Update components and re-submit to Meta for review. Name & language are locked."
+                  : "Templates are reviewed and approved directly by Meta for compliance."}
               </p>
             </div>
           </div>
@@ -228,21 +267,22 @@ export function CreateTemplateModal({
         </div>
 
         <div className="flex-1 overflow-y-auto p-6 grid grid-cols-1 lg:grid-cols-12 gap-8">
-          <form onSubmit={handleCreateTemplate} className="lg:col-span-7 space-y-5">
+          <form onSubmit={handleSubmit} className="lg:col-span-7 space-y-5">
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-slate-700 flex items-center justify-between">
                 <span>Template Name *</span>
                 <span className="text-[10px] text-slate-400 font-normal">
-                  lowercase, numbers & underscores only
+                  {isEditing ? "locked on Meta" : "lowercase, numbers & underscores only"}
                 </span>
               </label>
               <input
                 type="text"
                 required
+                disabled={isEditing}
                 placeholder="e.g., order_confirmation_v1"
                 value={formName}
                 onChange={(e) => setFormName(e.target.value.toLowerCase().replace(/\s+/g, "_"))}
-                className="w-full px-3.5 py-2.5 text-xs font-mono rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
+                className="w-full px-3.5 py-2.5 text-xs font-mono rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
               />
             </div>
 
@@ -275,8 +315,9 @@ export function CreateTemplateModal({
               <label className="text-xs font-bold text-slate-700">Language *</label>
               <select
                 value={formLanguage}
+                disabled={isEditing}
                 onChange={(e) => setFormLanguage(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 bg-white cursor-pointer"
+                className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 bg-white cursor-pointer disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
               >
                 {LANGUAGES.map((lang) => (
                   <option key={lang.code} value={lang.code}>
@@ -514,12 +555,12 @@ export function CreateTemplateModal({
                 {isSubmitting ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Submitting to Meta...</span>
+                    <span>{isEditing ? "Updating on Meta..." : "Submitting to Meta..."}</span>
                   </>
                 ) : (
                   <>
                     <Send className="w-4 h-4" />
-                    <span>Submit for Meta Approval</span>
+                    <span>{isEditing ? "Save & Re-submit" : "Submit for Meta Approval"}</span>
                   </>
                 )}
               </button>
@@ -527,75 +568,17 @@ export function CreateTemplateModal({
           </form>
 
           <div className="lg:col-span-5 flex flex-col items-center">
-            <div className="w-full max-w-[320px] bg-[#E5DDD5] rounded-[36px] p-3 border-4 border-slate-800 shadow-xl relative overflow-hidden flex flex-col min-h-[500px]">
-              <div className="bg-[#075E54] text-white p-3 rounded-2xl flex items-center gap-2.5 mb-3 shadow-xs">
-                <div className="w-8 h-8 rounded-full bg-emerald-700 flex items-center justify-center font-bold text-xs text-white shrink-0">
-                  WA
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs font-bold truncate">
-                    {selectedIntegration?.businessName || "WhatsApp Business"}
-                  </p>
-                  <p className="text-[10px] text-emerald-200 flex items-center gap-1 truncate">
-                    <CheckCheck className="w-3 h-3 text-emerald-300" />
-                    Official Account
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex-1 flex flex-col justify-end space-y-1">
-                <div className="bg-white rounded-2xl p-3.5 shadow-sm max-w-[95%] space-y-2 text-slate-800 relative self-start border border-slate-200/50">
-                  {formHeaderType !== "NONE" && (
-                    <div className="pb-1 border-b border-slate-100">
-                      {formHeaderType === "TEXT" ? (
-                        <p className="text-xs font-bold text-slate-900 leading-snug">
-                          {formHeaderText || "Header text preview"}
-                        </p>
-                      ) : (
-                        <div className="h-28 bg-slate-100 rounded-xl flex flex-col items-center justify-center text-slate-400 gap-1">
-                          {formHeaderType === "IMAGE" && <ImageIcon className="w-6 h-6" />}
-                          {formHeaderType === "VIDEO" && <Video className="w-6 h-6" />}
-                          {formHeaderType === "DOCUMENT" && <FileDown className="w-6 h-6" />}
-                          <span className="text-[10px] font-semibold uppercase">{formHeaderType} Media</span>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  <p className="text-xs leading-relaxed whitespace-pre-wrap font-sans text-slate-800">
-                    {livePreviewBody}
-                  </p>
-
-                  {formFooterText && (
-                    <p className="text-[10px] text-slate-400 pt-0.5 leading-snug">
-                      {formFooterText}
-                    </p>
-                  )}
-
-                  <div className="flex items-center justify-end gap-1 text-[9px] text-slate-400 pt-0.5">
-                    <span>12:00 PM</span>
-                    <CheckCheck className="w-3 h-3 text-sky-500" />
-                  </div>
-                </div>
-
-                {formButtons.length > 0 && (
-                  <div className="space-y-1 pt-1 max-w-[95%]">
-                    {formButtons.map((btn, idx) => (
-                      <div
-                        key={idx}
-                        className="bg-white/95 backdrop-blur-xs py-2 px-3 rounded-xl border border-slate-200/60 shadow-2xs text-center text-xs font-bold text-sky-600 flex items-center justify-center gap-1.5"
-                      >
-                        {btn.type === "URL" && <ExternalLink className="w-3.5 h-3.5" />}
-                        {btn.type === "PHONE_NUMBER" && <Phone className="w-3.5 h-3.5" />}
-                        {btn.type === "QUICK_REPLY" && <MessageSquare className="w-3.5 h-3.5" />}
-                        <span className="truncate">{btn.text || "Button"}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <p className="text-[10px] text-center text-slate-500 mt-3">
+            <div className="sticky top-0 flex flex-col items-center gap-2.5 w-full">
+              <WhatsAppPreview
+                businessName={selectedIntegration?.businessName || "WhatsApp Business"}
+                headerType={formHeaderType}
+                headerText={formHeaderText}
+                bodyText={livePreviewBody}
+                footerText={formFooterText}
+                buttons={formButtons}
+                timestamp="12:00 PM"
+              />
+              <p className="text-[11px] text-slate-500 font-medium">
                 Live WhatsApp Customer Preview
               </p>
             </div>

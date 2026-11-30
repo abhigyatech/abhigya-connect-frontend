@@ -38,6 +38,14 @@ export interface MetaTemplate {
   quality_score?: { score: string };
 }
 
+export function hasRejectionReason(template: MetaTemplate): boolean {
+  return (
+    template.status === "REJECTED" &&
+    Boolean(template.rejected_reason) &&
+    template.rejected_reason !== "NONE"
+  );
+}
+
 export const LANGUAGES = [
   { code: "en_US", label: "English (US)" },
   { code: "en", label: "English (UK / Global)" },

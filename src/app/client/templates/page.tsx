@@ -46,6 +46,7 @@ export default function ClientTemplatesPage() {
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [editingTemplate, setEditingTemplate] = useState<MetaTemplate | null>(null);
   const [previewTemplate, setPreviewTemplate] = useState<MetaTemplate | null>(null);
   const [templateToDelete, setTemplateToDelete] = useState<MetaTemplate | null>(null);
 
@@ -265,6 +266,7 @@ export default function ClientTemplatesPage() {
             type="button"
             onClick={() => {
               setErrorMsg(null);
+              setEditingTemplate(null);
               setIsCreateModalOpen(true);
             }}
             className="py-2.5 px-4 rounded-xl bg-gradient-to-r from-orange-600 via-amber-500 to-orange-500 hover:opacity-95 text-white text-xs font-bold flex items-center gap-2 shadow-xs transition-all cursor-pointer"
@@ -424,6 +426,11 @@ export default function ClientTemplatesPage() {
         <TemplatesTable
           templates={filteredTemplates}
           onPreview={setPreviewTemplate}
+          onEdit={(template) => {
+            setErrorMsg(null);
+            setEditingTemplate(template);
+            setIsCreateModalOpen(true);
+          }}
           onDelete={setTemplateToDelete}
         />
       )}
@@ -432,11 +439,16 @@ export default function ClientTemplatesPage() {
         <CreateTemplateModal
           token={token}
           selectedIntegration={selectedIntegration}
+          editingTemplate={editingTemplate}
           outfitClassName={outfit.className}
-          onClose={() => setIsCreateModalOpen(false)}
+          onClose={() => {
+            setIsCreateModalOpen(false);
+            setEditingTemplate(null);
+          }}
           onSuccess={(message) => {
             setSuccessMsg(message);
             setIsCreateModalOpen(false);
+            setEditingTemplate(null);
             fetchTemplates();
           }}
           onError={setErrorMsg}
@@ -446,8 +458,14 @@ export default function ClientTemplatesPage() {
       {previewTemplate && (
         <TemplatePreviewModal
           template={previewTemplate}
+          businessName={selectedIntegration?.businessName}
           outfitClassName={outfit.className}
           onClose={() => setPreviewTemplate(null)}
+          onEdit={(template) => {
+            setErrorMsg(null);
+            setEditingTemplate(template);
+            setIsCreateModalOpen(true);
+          }}
         />
       )}
 
