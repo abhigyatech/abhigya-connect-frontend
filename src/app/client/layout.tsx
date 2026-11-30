@@ -9,6 +9,7 @@ import { useAuth } from "@/context/AuthContext";
 import {
   LayoutDashboard,
   Blocks,
+  FileText,
   LogOut,
   Menu,
   X,
@@ -74,6 +75,7 @@ export default function ClientLayout({
   const userInitial = user.fullName ? user.fullName[0].toUpperCase() : "C";
   const isDashboardActive = pathname === "/client/dashboard";
   const isIntegrationsActive = pathname === "/client/integrations";
+  const isTemplatesActive = pathname.startsWith("/client/templates");
 
   return (
     <div className="min-h-screen flex bg-slate-50 text-slate-900 antialiased overflow-x-hidden">
@@ -137,6 +139,21 @@ export default function ClientLayout({
                 }`}
             />
             <span>Integrations</span>
+          </Link>
+
+          <Link
+            href="/client/templates"
+            onClick={() => setIsMobileOpen(false)}
+            className={`flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-xl text-[11px] font-semibold transition-all ${isTemplatesActive
+                ? "bg-gradient-to-r from-orange-600 via-amber-500 to-orange-500 text-white shadow-xs"
+                : "text-slate-600 hover:bg-orange-50 hover:text-orange-600"
+              }`}
+          >
+            <FileText
+              className={`w-5 h-5 shrink-0 ${isTemplatesActive ? "text-white" : "text-orange-500"
+                }`}
+            />
+            <span>Templates</span>
           </Link>
         </nav>
       </aside>
