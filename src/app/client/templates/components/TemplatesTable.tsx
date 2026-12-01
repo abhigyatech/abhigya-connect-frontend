@@ -3,6 +3,7 @@
 import {
   Eye,
   Pencil,
+  Send,
   Trash2,
   ExternalLink,
   Phone,
@@ -17,6 +18,7 @@ import { MetaTemplate, hasRejectionReason } from "./types";
 interface TemplatesTableProps {
   templates: MetaTemplate[];
   onPreview: (template: MetaTemplate) => void;
+  onTest: (template: MetaTemplate) => void;
   onEdit: (template: MetaTemplate) => void;
   onDelete: (template: MetaTemplate) => void;
 }
@@ -57,6 +59,7 @@ const CATEGORY_COLORS: Record<string, string> = {
 export function TemplatesTable({
   templates,
   onPreview,
+  onTest,
   onEdit,
   onDelete,
 }: TemplatesTableProps) {
@@ -112,10 +115,9 @@ export function TemplatesTable({
 
                   <td className="py-3.5 px-4 align-middle whitespace-nowrap">
                     <span
-                      className={`inline-block text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md border ${
-                        CATEGORY_COLORS[template.category] ||
+                      className={`inline-block text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md border ${CATEGORY_COLORS[template.category] ||
                         "bg-slate-50 text-slate-700 border-slate-200"
-                      }`}
+                        }`}
                     >
                       {template.category}
                     </span>
@@ -184,11 +186,24 @@ export function TemplatesTable({
                       <button
                         type="button"
                         onClick={() => onPreview(template)}
-                        className="py-1.5 px-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                        className="p-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 hover:text-orange-600 transition-colors cursor-pointer"
                         title="View details & WhatsApp preview"
                       >
-                        <Eye className="w-3.5 h-3.5 text-orange-500" />
-                        <span>Details</span>
+                        <Eye className="w-4 h-4" />
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={template.status !== "APPROVED"}
+                        onClick={() => onTest(template)}
+                        className="p-1.5 rounded-xl border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-200 text-slate-500 hover:text-emerald-600 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                        title={
+                          template.status === "APPROVED"
+                            ? "Send test WhatsApp message"
+                            : "Only approved templates can be tested"
+                        }
+                      >
+                        <Send className="w-4 h-4" />
                       </button>
 
                       <button

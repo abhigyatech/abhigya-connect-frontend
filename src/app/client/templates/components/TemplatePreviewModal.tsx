@@ -7,6 +7,7 @@ import {
   MessageSquare,
   AlertCircle,
   Pencil,
+  Send,
 } from "lucide-react";
 import { MetaTemplate, hasRejectionReason } from "./types";
 import { WhatsAppPreview } from "./WhatsAppPreview";
@@ -16,6 +17,7 @@ interface TemplatePreviewModalProps {
   businessName?: string;
   outfitClassName: string;
   onClose: () => void;
+  onTest: (template: MetaTemplate) => void;
   onEdit: (template: MetaTemplate) => void;
 }
 
@@ -51,6 +53,7 @@ export function TemplatePreviewModal({
   businessName,
   outfitClassName,
   onClose,
+  onTest,
   onEdit,
 }: TemplatePreviewModalProps) {
   const headerComp = template.components.find((c) => c.type === "HEADER");
@@ -199,6 +202,19 @@ export function TemplatePreviewModal({
         </div>
 
         <div className="px-6 py-3.5 border-t border-slate-100 bg-slate-50/50 flex items-center justify-end gap-2.5">
+          {template.status === "APPROVED" && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onTest(template);
+              }}
+              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span>Test Message</span>
+            </button>
+          )}
           {isEditable && (
             <button
               type="button"

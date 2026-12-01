@@ -9,7 +9,6 @@ import {
     Smartphone,
     Sparkles,
     Settings2,
-    Unplug,
     Loader2,
     X,
     ShieldCheck,
@@ -21,13 +20,10 @@ import {
     Zap,
     Search,
     RefreshCw,
-    Building2,
-    Calendar,
-    Hash,
-    AlertTriangle,
     CheckCheck,
     Info,
 } from "lucide-react";
+import { WabaAccountModal } from "./components/WabaAccountModal";
 
 const outfit = Outfit({ subsets: ["latin"], weight: ["600", "700", "800"] });
 const jakarta = Plus_Jakarta_Sans({
@@ -84,7 +80,6 @@ export default function ClientIntegrationsPage() {
         "EMBEDDED_COEXISTENCE" | "EMBEDDED_FRESH" | null
     >(null);
     const [isDisconnecting, setIsDisconnecting] = useState(false);
-    const [confirmDisconnect, setConfirmDisconnect] = useState(false);
     const [selectedAccount, setSelectedAccount] =
         useState<WabaIntegration | null>(null);
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -176,7 +171,6 @@ export default function ClientIntegrationsPage() {
         const handleKeyDown = (e: KeyboardEvent) => {
             if (e.key === "Escape" && selectedAccount && !isDisconnecting) {
                 setSelectedAccount(null);
-                setConfirmDisconnect(false);
             }
         };
         window.addEventListener("keydown", handleKeyDown);
@@ -389,7 +383,6 @@ export default function ClientIntegrationsPage() {
             );
             setIntegrations((prev) => prev.filter((item) => item.id !== id));
             setSelectedAccount(null);
-            setConfirmDisconnect(false);
             setSuccessMsg(
                 `Disconnected ${target?.businessName || target?.phoneNumber || "WhatsApp account"
                 }.`
@@ -916,10 +909,7 @@ export default function ClientIntegrationsPage() {
                                                 <td className="py-4 px-5 sm:px-6 text-right whitespace-nowrap">
                                                     <button
                                                         type="button"
-                                                        onClick={() => {
-                                                            setConfirmDisconnect(false);
-                                                            setSelectedAccount(account);
-                                                        }}
+                                                        onClick={() => setSelectedAccount(account)}
                                                         className="inline-flex items-center gap-1.5 py-2 px-3 rounded-xl bg-white hover:bg-orange-50 text-slate-700 hover:text-orange-700 text-xs font-bold shadow-2xs ring-1 ring-slate-200/90 hover:ring-orange-300 transition-all cursor-pointer"
                                                     >
                                                         <Settings2 className="w-3.5 h-3.5 text-orange-500" />
@@ -936,191 +926,19 @@ export default function ClientIntegrationsPage() {
                 </section>
             </div>
 
-            {selectedAccount && (
-                <div
-                    className={`${jakarta.className} fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-xs p-4`}
-                    onClick={() => {
-                        if (!isDisconnecting) {
-                            setSelectedAccount(null);
-                            setConfirmDisconnect(false);
-                        }
-                    }}
-                >
-                    <div
-                        className="bg-white rounded-3xl ring-1 ring-slate-200/90 max-w-md w-full p-6 shadow-2xl shadow-slate-900/25 space-y-5"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <div className="flex items-start justify-between gap-3">
-                            <div className="flex items-center gap-3">
-                                <div className="w-11 h-11 rounded-2xl bg-emerald-50 ring-1 ring-emerald-200/80 text-emerald-600 flex items-center justify-center shrink-0">
-                                    <Building2 className="w-5 h-5" />
-                                </div>
-                                <div>
-                                    <div className="flex items-center gap-2">
-                                        <h3
-                                            className={`${outfit.className} text-base font-bold text-slate-900`}
-                                        >
-                                            {selectedAccount.businessName || "WABA Connection"}
-                                        </h3>
-                                        <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full ring-1 ring-emerald-200/80">
-                                            Active
-                                        </span>
-                                    </div>
-                                    <p className="text-xs font-medium text-slate-500 mt-0.5">
-                                        {selectedAccount.phoneNumber}
-                                    </p>
-                                </div>
-                            </div>
-                            <button
-                                type="button"
-                                disabled={isDisconnecting}
-                                onClick={() => {
-                                    setSelectedAccount(null);
-                                    setConfirmDisconnect(false);
-                                }}
-                                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
-                            >
-                                <X className="w-4 h-4" />
-                            </button>
-                        </div>
-
-                        <div className="divide-y divide-slate-200/70 bg-slate-50/70 px-4 py-1 rounded-2xl ring-1 ring-slate-200/80 text-xs">
-                            <div className="py-3 flex items-center justify-between gap-2">
-                                <span className="inline-flex items-center gap-1.5 text-slate-500">
-                                    <Zap className="w-3.5 h-3.5 text-slate-400" />
-                                    Connection Mode
-                                </span>
-                                <span className="font-bold text-orange-600">
-                                    {selectedAccount.connectionType === "EMBEDDED_COEXISTENCE"
-                                        ? "Business App (Coexistence)"
-                                        : "Fresh Cloud API"}
-                                </span>
-                            </div>
-
-                            <div className="py-3 flex items-center justify-between gap-2">
-                                <span className="inline-flex items-center gap-1.5 text-slate-500">
-                                    <Hash className="w-3.5 h-3.5 text-slate-400" />
-                                    Phone Number ID
-                                </span>
-                                <button
-                                    type="button"
-                                    onClick={() =>
-                                        handleCopy("phoneId", selectedAccount.phoneNumberId)
-                                    }
-                                    className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white ring-1 ring-slate-200/80 font-mono text-slate-800 hover:text-orange-600 hover:ring-orange-300 transition-all cursor-pointer"
-                                    title="Copy Phone Number ID"
-                                >
-                                    <span>{selectedAccount.phoneNumberId || "—"}</span>
-                                    {selectedAccount.phoneNumberId &&
-                                        (copiedField === "phoneId" ? (
-                                            <Check className="w-3.5 h-3.5 text-emerald-600" />
-                                        ) : (
-                                            <Copy className="w-3.5 h-3.5 text-slate-400" />
-                                        ))}
-                                </button>
-                            </div>
-
-                            <div className="py-3 flex items-center justify-between gap-2">
-                                <span className="inline-flex items-center gap-1.5 text-slate-500">
-                                    <ShieldCheck className="w-3.5 h-3.5 text-slate-400" />
-                                    WABA ID
-                                </span>
-                                <button
-                                    type="button"
-                                    onClick={() => handleCopy("wabaId", selectedAccount.wabaId)}
-                                    className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white ring-1 ring-slate-200/80 font-mono text-slate-800 hover:text-orange-600 hover:ring-orange-300 transition-all cursor-pointer"
-                                    title="Copy WABA ID"
-                                >
-                                    <span>{selectedAccount.wabaId}</span>
-                                    {copiedField === "wabaId" ? (
-                                        <Check className="w-3.5 h-3.5 text-emerald-600" />
-                                    ) : (
-                                        <Copy className="w-3.5 h-3.5 text-slate-400" />
-                                    )}
-                                </button>
-                            </div>
-
-                            {selectedAccount.createdAt && (
-                                <div className="py-3 flex items-center justify-between gap-2">
-                                    <span className="inline-flex items-center gap-1.5 text-slate-500">
-                                        <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                                        Connected On
-                                    </span>
-                                    <span className="font-semibold text-slate-700">
-                                        {formatDate(selectedAccount.createdAt)}
-                                    </span>
-                                </div>
-                            )}
-                        </div>
-
-                        {confirmDisconnect ? (
-                            <div className="p-3.5 rounded-2xl bg-rose-50 ring-1 ring-rose-200 space-y-3">
-                                <div className="flex items-start gap-2.5 text-xs text-rose-900">
-                                    <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                                    <p className="leading-relaxed">
-                                        Disconnecting{" "}
-                                        <strong className="font-bold">
-                                            {selectedAccount.phoneNumber}
-                                        </strong>{" "}
-                                        will stop automated messages and webhook syncing for this
-                                        number.
-                                    </p>
-                                </div>
-                                <div className="flex items-center justify-end gap-2">
-                                    <button
-                                        type="button"
-                                        disabled={isDisconnecting}
-                                        onClick={() => setConfirmDisconnect(false)}
-                                        className="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 ring-1 ring-slate-200 text-xs font-bold cursor-pointer disabled:opacity-50"
-                                    >
-                                        Keep Connected
-                                    </button>
-                                    <button
-                                        type="button"
-                                        disabled={isDisconnecting}
-                                        onClick={() => handleDisconnect(selectedAccount.id)}
-                                        className="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                                    >
-                                        {isDisconnecting ? (
-                                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                        ) : (
-                                            <Unplug className="w-3.5 h-3.5" />
-                                        )}
-                                        <span>
-                                            {isDisconnecting
-                                                ? "Disconnecting..."
-                                                : "Confirm Disconnect"}
-                                        </span>
-                                    </button>
-                                </div>
-                            </div>
-                        ) : (
-                            <div className="flex items-center justify-between gap-3 pt-1">
-                                <button
-                                    type="button"
-                                    disabled={isDisconnecting}
-                                    onClick={() => setConfirmDisconnect(true)}
-                                    className="px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 ring-1 ring-rose-200/80 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
-                                >
-                                    <Unplug className="w-3.5 h-3.5" />
-                                    <span>Disconnect</span>
-                                </button>
-
-                                <button
-                                    type="button"
-                                    disabled={isDisconnecting}
-                                    onClick={() => {
-                                        setSelectedAccount(null);
-                                        setConfirmDisconnect(false);
-                                    }}
-                                    className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
-                                >
-                                    Done
-                                </button>
-                            </div>
-                        )}
-                    </div>
-                </div>
+            {selectedAccount && token && (
+                <WabaAccountModal
+                    account={selectedAccount}
+                    token={token}
+                    outfitClassName={outfit.className}
+                    jakartaClassName={jakarta.className}
+                    isDisconnecting={isDisconnecting}
+                    copiedField={copiedField}
+                    onCopy={handleCopy}
+                    onDisconnect={handleDisconnect}
+                    onClose={() => setSelectedAccount(null)}
+                    formatDate={formatDate}
+                />
             )}
         </>
     );

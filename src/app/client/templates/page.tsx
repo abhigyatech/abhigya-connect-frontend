@@ -23,6 +23,7 @@ import { TemplatesTable } from "./components/TemplatesTable";
 import { CreateTemplateModal } from "./components/CreateTemplateModal";
 import { TemplatePreviewModal } from "./components/TemplatePreviewModal";
 import { DeleteTemplateModal } from "./components/DeleteTemplateModal";
+import { TestTemplateModal } from "./components/TestTemplateModal";
 
 const outfit = Outfit({ subsets: ["latin"] });
 
@@ -41,6 +42,7 @@ export default function ClientTemplatesPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
+  const [sortBy, setSortBy] = useState<string>("NAME_ASC");
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -48,6 +50,7 @@ export default function ClientTemplatesPage() {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [editingTemplate, setEditingTemplate] = useState<MetaTemplate | null>(null);
   const [previewTemplate, setPreviewTemplate] = useState<MetaTemplate | null>(null);
+  const [templateToTest, setTemplateToTest] = useState<MetaTemplate | null>(null);
   const [templateToDelete, setTemplateToDelete] = useState<MetaTemplate | null>(null);
 
   const fetchIntegrations = useCallback(async () => {
@@ -140,7 +143,7 @@ export default function ClientTemplatesPage() {
   };
 
   const filteredTemplates = useMemo(() => {
-    return templates.filter((t) => {
+    const filtered = templates.filter((t) => {
       const matchesSearch =
         t.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         t.components.some((c) => c.text?.toLowerCase().includes(searchQuery.toLowerCase()));
@@ -150,7 +153,14 @@ export default function ClientTemplatesPage() {
 
       return matchesSearch && matchesCategory && matchesStatus;
     });
-  }, [templates, searchQuery, categoryFilter, statusFilter]);
+
+    return [...filtered].sort((a, b) => {
+      if (sortBy === "NAME_DESC") return b.name.localeCompare(a.name);
+      if (sortBy === "STATUS") return a.status.localeCompare(b.status) || a.name.localeCompare(b.name);
+      if (sortBy === "CATEGORY") return a.category.localeCompare(b.category) || a.name.localeCompare(b.name);
+      return a.name.localeCompare(b.name);
+    });
+  }, [templates, searchQuery, categoryFilter, statusFilter, sortBy]);
 
   const stats = useMemo(() => {
     const total = templates.length;
@@ -352,39 +362,51 @@ export default function ClientTemplatesPage() {
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-[11px] font-semibold text-slate-600">
-              {["ALL", "MARKETING", "UTILITY", "AUTHENTICATION"].map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setCategoryFilter(cat)}
-                  className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
-                    categoryFilter === cat
-                      ? "bg-white text-orange-600 shadow-2xs font-bold"
-                      : "hover:text-slate-900"
-                  }`}
-                >
-                  {cat === "ALL" ? "All Categories" : cat.charAt(0) + cat.slice(1).toLowerCase()}
-                </button>
-              ))}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="relative">
+              <select
+                aria-label="Filter by category"
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+                className="py-2 pl-3 pr-8 rounded-xl border border-slate-200 bg-slate-50/50 text-xs font-semibold text-slate-700 appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
+              >
+                <option value="ALL">Category: All</option>
+                <option value="MARKETING">Category: Marketing</option>
+                <option value="UTILITY">Category: Utility</option>
+                <option value="AUTHENTICATION">Category: Authentication</option>
+              </select>
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
 
-            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-[11px] font-semibold text-slate-600">
-              {["ALL", "APPROVED", "PENDING", "REJECTED"].map((st) => (
-                <button
-                  key={st}
-                  type="button"
-                  onClick={() => setStatusFilter(st)}
-                  className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
-                    statusFilter === st
-                      ? "bg-white text-orange-600 shadow-2xs font-bold"
-                      : "hover:text-slate-900"
-                  }`}
-                >
-                  {st === "ALL" ? "All Status" : st.charAt(0) + st.slice(1).toLowerCase()}
-                </button>
-              ))}
+            <div className="relative">
+              <select
+                aria-label="Filter by status"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="py-2 pl-3 pr-8 rounded-xl border border-slate-200 bg-slate-50/50 text-xs font-semibold text-slate-700 appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
+              >
+                <option value="ALL">Status: All</option>
+                <option value="APPROVED">Status: Approved</option>
+                <option value="PENDING">Status: In Review</option>
+                <option value="REJECTED">Status: Rejected</option>
+                <option value="PAUSED">Status: Paused</option>
+              </select>
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            </div>
+
+            <div className="relative">
+              <select
+                aria-label="Sort templates"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value)}
+                className="py-2 pl-3 pr-8 rounded-xl border border-slate-200 bg-slate-50/50 text-xs font-semibold text-slate-700 appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
+              >
+                <option value="NAME_ASC">Sort: Name (A–Z)</option>
+                <option value="NAME_DESC">Sort: Name (Z–A)</option>
+                <option value="STATUS">Sort: Status</option>
+                <option value="CATEGORY">Sort: Category</option>
+              </select>
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
           </div>
         </div>
@@ -426,6 +448,7 @@ export default function ClientTemplatesPage() {
         <TemplatesTable
           templates={filteredTemplates}
           onPreview={setPreviewTemplate}
+          onTest={setTemplateToTest}
           onEdit={(template) => {
             setErrorMsg(null);
             setEditingTemplate(template);
@@ -461,11 +484,22 @@ export default function ClientTemplatesPage() {
           businessName={selectedIntegration?.businessName}
           outfitClassName={outfit.className}
           onClose={() => setPreviewTemplate(null)}
+          onTest={setTemplateToTest}
           onEdit={(template) => {
             setErrorMsg(null);
             setEditingTemplate(template);
             setIsCreateModalOpen(true);
           }}
+        />
+      )}
+
+      {templateToTest && token && selectedIntegration && (
+        <TestTemplateModal
+          token={token}
+          selectedIntegration={selectedIntegration}
+          template={templateToTest}
+          outfitClassName={outfit.className}
+          onClose={() => setTemplateToTest(null)}
         />
       )}
 
