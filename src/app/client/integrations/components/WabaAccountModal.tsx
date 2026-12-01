@@ -150,6 +150,19 @@ export function WabaAccountModal({
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
 
   const [isSwitchingWaba, setIsSwitchingWaba] = useState(false);
+  const [availableWabas, setAvailableWabas] = useState<
+    Array<{
+      wabaId: string;
+      wabaName: string;
+      phoneNumbers: Array<{
+        id: string;
+        displayPhoneNumber: string;
+        verifiedName: string;
+      }>;
+    }>
+  >([]);
+  const [isLoadingAvailable, setIsLoadingAvailable] = useState(false);
+  const [manualWabaEntry, setManualWabaEntry] = useState(false);
   const [nextWabaId, setNextWabaId] = useState(account.wabaId);
   const [nextPhoneId, setNextPhoneId] = useState("");
   const [isSavingLink, setIsSavingLink] = useState(false);
@@ -247,6 +260,27 @@ export function WabaAccountModal({
       setIsSavingProfile(false);
     }
   };
+
+  const loadAvailableWabas = useCallback(async () => {
+    if (!token) return;
+    try {
+      setIsLoadingAvailable(true);
+      const res = await fetch(
+        `/api/v1/waba/integrations/${account.id}/available-accounts`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      if (res.ok) {
+        const list = await res.json();
+        if (Array.isArray(list)) {
+          setAvailableWabas(list);
+        }
+      }
+    } catch {
+      // fallback to manual entry
+    } finally {
+      setIsLoadingAvailable(false);
+    }
+  }, [account.id, token]);
 
   const handleSwitchWabaLink = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -536,7 +570,12 @@ export function WabaAccountModal({
                         setLinkError(null);
                         setLinkSuccess(null);
                         setNextWabaId(account.wabaId);
-                        setIsSwitchingWaba((prev) => !prev);
+                        setNextPhoneId("");
+                        const nextOpen = !isSwitchingWaba;
+                        setIsSwitchingWaba(nextOpen);
+                        if (nextOpen && availableWabas.length === 0) {
+                          loadAvailableWabas();
+                        }
                       }}
                       className="px-2 py-1 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-700 ring-1 ring-orange-200/80 text-[11px] font-bold transition-colors cursor-pointer"
                     >
@@ -570,13 +609,22 @@ export function WabaAccountModal({
                   onSubmit={handleSwitchWabaLink}
                   className="p-4 rounded-2xl bg-orange-50/50 ring-1 ring-orange-200/80 space-y-3 text-xs"
                 >
-                  <div>
-                    <h4 className="font-bold text-slate-900">
-                      Switch WABA / Re-link Phone Number
-                    </h4>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
-                      Enter the target WABA ID. Leave Phone Number ID blank to auto-select from that WABA.
-                    </p>
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h4 className="font-bold text-slate-900">
+                        Switch WhatsApp Business Account
+                      </h4>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        Select which Meta WABA &amp; phone number this connection should use.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setManualWabaEntry((prev) => !prev)}
+                      className="text-[11px] font-bold text-orange-600 hover:underline shrink-0 cursor-pointer"
+                    >
+                      {manualWabaEntry ? "Select from list" : "Enter ID manually"}
+                    </button>
                   </div>
 
                   {linkError && (
@@ -586,33 +634,97 @@ export function WabaAccountModal({
                     </div>
                   )}
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <div className="space-y-1">
-                      <label className="text-[11px] font-bold text-slate-700">
-                        Target WABA ID *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        placeholder="e.g. 1637615187824226"
-                        value={nextWabaId}
-                        onChange={(e) => setNextWabaId(e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-mono text-xs focus:outline-none focus:ring-2 focus:ring-orange-500/20"
-                      />
+                  {!manualWabaEntry ? (
+                    isLoadingAvailable ? (
+                      <div className="flex items-center gap-2 py-2 text-slate-500 text-xs">
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-orange-500" />
+                        <span>Discovering your Meta WhatsApp Business accounts...</span>
+                      </div>
+                    ) : availableWabas.length > 0 ? (
+                      <div className="space-y-2.5">
+                        <div className="space-y-1">
+                          <label className="text-[11px] font-bold text-slate-700">
+                            WhatsApp Business Account *
+                          </label>
+                          <select
+                            value={nextWabaId}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setNextWabaId(val);
+                              const chosen = availableWabas.find((w) => w.wabaId === val);
+                              setNextPhoneId(chosen?.phoneNumbers?.[0]?.id || "");
+                            }}
+                            className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-orange-500/20 cursor-pointer"
+                          >
+                            {availableWabas.map((w) => (
+                              <option key={w.wabaId} value={w.wabaId}>
+                                {w.wabaName} ({w.wabaId}) — {w.phoneNumbers.length} number
+                                {w.phoneNumbers.length === 1 ? "" : "s"}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        {(() => {
+                          const selectedWabaObj = availableWabas.find(
+                            (w) => w.wabaId === nextWabaId
+                          );
+                          const phones = selectedWabaObj?.phoneNumbers || [];
+                          if (phones.length <= 1) return null;
+                          return (
+                            <div className="space-y-1">
+                              <label className="text-[11px] font-bold text-slate-700">
+                                Phone Number
+                              </label>
+                              <select
+                                value={nextPhoneId || phones[0]?.id || ""}
+                                onChange={(e) => setNextPhoneId(e.target.value)}
+                                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-orange-500/20 cursor-pointer"
+                              >
+                                {phones.map((p) => (
+                                  <option key={p.id} value={p.id}>
+                                    {p.verifiedName} — {p.displayPhoneNumber}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          );
+                        })()}
+                      </div>
+                    ) : (
+                      <p className="text-[11px] text-slate-500">
+                        No additional WABAs returned by Meta. Use &ldquo;Enter ID manually&rdquo; if needed.
+                      </p>
+                    )
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-bold text-slate-700">
+                          Target WABA ID *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="e.g. 1637615187824226"
+                          value={nextWabaId}
+                          onChange={(e) => setNextWabaId(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-mono text-xs focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-bold text-slate-700">
+                          Phone Number ID (Optional)
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="Auto-detect from WABA"
+                          value={nextPhoneId}
+                          onChange={(e) => setNextPhoneId(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-mono text-xs focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+                        />
+                      </div>
                     </div>
-                    <div className="space-y-1">
-                      <label className="text-[11px] font-bold text-slate-700">
-                        Phone Number ID (Optional)
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="Auto-detect from WABA"
-                        value={nextPhoneId}
-                        onChange={(e) => setNextPhoneId(e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-mono text-xs focus:outline-none focus:ring-2 focus:ring-orange-500/20"
-                      />
-                    </div>
-                  </div>
+                  )}
 
                   <div className="flex items-center justify-end gap-2">
                     <button
@@ -625,13 +737,13 @@ export function WabaAccountModal({
                     </button>
                     <button
                       type="submit"
-                      disabled={isSavingLink}
+                      disabled={isSavingLink || isLoadingAvailable}
                       className="px-4 py-1.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                       {isSavingLink ? (
                         <>
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          <span>Verifying...</span>
+                          <span>Switching...</span>
                         </>
                       ) : (
                         <span>Verify &amp; Switch</span>

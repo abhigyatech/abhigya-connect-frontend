@@ -6,6 +6,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Outfit } from "next/font/google";
 import { useAuth } from "@/context/AuthContext";
+import { WabaProvider, useWaba } from "@/context/WabaContext";
 import {
   LayoutDashboard,
   Blocks,
@@ -15,9 +16,130 @@ import {
   X,
   ChevronDown,
   User,
+  Check,
+  Plus,
+  Smartphone,
 } from "lucide-react";
 
 const outfit = Outfit({ subsets: ["latin"] });
+
+function HeaderWabaSwitcher() {
+  const { integrations, selectedIntegration, selectIntegration, isLoading } = useWaba();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handleOutside(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, []);
+
+  if (isLoading) {
+    return (
+      <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full border border-slate-200 bg-slate-50">
+        <span className="w-2 h-2 rounded-full bg-slate-300 animate-pulse" />
+        <span className="w-24 h-3 rounded bg-slate-200 animate-pulse" />
+      </div>
+    );
+  }
+
+  if (integrations.length === 0) {
+    return (
+      <Link
+        href="/client/integrations"
+        className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-orange-200 bg-orange-50 hover:bg-orange-100 text-orange-700 text-xs font-bold transition-colors"
+      >
+        <Plus className="w-3.5 h-3.5" />
+        <span>Connect WhatsApp</span>
+      </Link>
+    );
+  }
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-slate-200 hover:border-orange-300 bg-slate-50/70 hover:bg-white transition-all cursor-pointer max-w-[240px]"
+        title="Switch active WhatsApp Business profile"
+      >
+        <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+        <div className="hidden sm:flex flex-col text-left min-w-0">
+          <span className="text-[11px] font-bold text-slate-900 truncate leading-tight">
+            {selectedIntegration?.businessName || "WhatsApp Business"}
+          </span>
+          <span className="text-[10px] text-slate-500 truncate leading-tight">
+            {selectedIntegration?.phoneNumber}
+          </span>
+        </div>
+        <Smartphone className="w-3.5 h-3.5 text-emerald-600 sm:hidden" />
+        <ChevronDown
+          className={`w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform ${
+            open ? "rotate-180" : ""
+          }`}
+        />
+      </button>
+
+      {open && (
+        <div className="absolute right-0 mt-2 w-72 rounded-2xl bg-white border border-slate-200 shadow-xl py-2 z-50">
+          <div className="px-3.5 pb-2 mb-1 border-b border-slate-100 flex items-center justify-between">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              WhatsApp Profiles ({integrations.length})
+            </span>
+          </div>
+
+          <div className="max-h-60 overflow-y-auto px-1.5 space-y-0.5">
+            {integrations.map((acc) => {
+              const isSelected = selectedIntegration?.id === acc.id;
+              return (
+                <button
+                  key={acc.id}
+                  type="button"
+                  onClick={() => {
+                    selectIntegration(acc.id);
+                    setOpen(false);
+                  }}
+                  className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-xl text-left transition-colors cursor-pointer ${
+                    isSelected
+                      ? "bg-orange-50/80 text-orange-900"
+                      : "hover:bg-slate-50 text-slate-700"
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold truncate">
+                      {acc.businessName || "WhatsApp Business"}
+                    </p>
+                    <p className="text-[11px] text-slate-500 truncate">
+                      {acc.phoneNumber}
+                    </p>
+                  </div>
+                  {isSelected && (
+                    <Check className="w-4 h-4 text-orange-600 shrink-0" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="mt-1.5 pt-1.5 px-2 border-t border-slate-100">
+            <Link
+              href="/client/integrations"
+              onClick={() => setOpen(false)}
+              className="flex items-center justify-center gap-1.5 w-full py-2 px-3 rounded-xl text-xs font-bold text-orange-600 hover:bg-orange-50 transition-colors"
+            >
+              <Blocks className="w-3.5 h-3.5" />
+              <span>Manage / Connect Accounts</span>
+            </Link>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function ClientLayout({
   children,
@@ -78,7 +200,8 @@ export default function ClientLayout({
   const isTemplatesActive = pathname.startsWith("/client/templates");
 
   return (
-    <div className="min-h-screen flex bg-slate-50 text-slate-900 antialiased overflow-x-hidden">
+    <WabaProvider>
+      <div className="min-h-screen flex bg-slate-50 text-slate-900 antialiased overflow-x-hidden">
       {isMobileOpen && (
         <div
           className="fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-xs lg:hidden"
@@ -175,7 +298,10 @@ export default function ClientLayout({
             </span>
           </div>
 
-          <div className="relative" ref={dropdownRef}>
+          <div className="flex items-center gap-3">
+            <HeaderWabaSwitcher />
+
+            <div className="relative" ref={dropdownRef}>
             <button
               type="button"
               onClick={() => setDropdownOpen((prev) => !prev)}
@@ -234,6 +360,7 @@ export default function ClientLayout({
               </div>
             )}
           </div>
+          </div>
         </header>
 
         <main className="flex-1 px-4 pt-6 pb-4 sm:px-6 sm:pt-8 sm:pb-6 lg:px-8 lg:pt-10 lg:pb-8 overflow-y-auto">
@@ -241,5 +368,6 @@ export default function ClientLayout({
         </main>
       </div>
     </div>
+    </WabaProvider>
   );
 }

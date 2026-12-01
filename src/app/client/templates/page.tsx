@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { Outfit } from "next/font/google";
 import { useAuth } from "@/context/AuthContext";
+import { useWaba } from "@/context/WabaContext";
 import {
   FileText,
   Plus,
@@ -18,7 +19,7 @@ import {
   AlertCircle,
   Loader2,
 } from "lucide-react";
-import { MetaTemplate, WabaIntegration } from "./components/types";
+import { MetaTemplate } from "./components/types";
 import { TemplatesTable } from "./components/TemplatesTable";
 import { CreateTemplateModal } from "./components/CreateTemplateModal";
 import { TemplatePreviewModal } from "./components/TemplatePreviewModal";
@@ -29,13 +30,16 @@ const outfit = Outfit({ subsets: ["latin"] });
 
 export default function ClientTemplatesPage() {
   const { token } = useAuth();
+  const {
+    integrations,
+    selectedIntegration,
+    selectIntegration,
+    isLoading: isLoadingIntegrations,
+  } = useWaba();
   const router = useRouter();
 
-  const [integrations, setIntegrations] = useState<WabaIntegration[]>([]);
-  const [selectedIntegration, setSelectedIntegration] = useState<WabaIntegration | null>(null);
   const [templates, setTemplates] = useState<MetaTemplate[]>([]);
 
-  const [isLoadingIntegrations, setIsLoadingIntegrations] = useState(true);
   const [isLoadingTemplates, setIsLoadingTemplates] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 
@@ -52,35 +56,6 @@ export default function ClientTemplatesPage() {
   const [previewTemplate, setPreviewTemplate] = useState<MetaTemplate | null>(null);
   const [templateToTest, setTemplateToTest] = useState<MetaTemplate | null>(null);
   const [templateToDelete, setTemplateToDelete] = useState<MetaTemplate | null>(null);
-
-  const fetchIntegrations = useCallback(async () => {
-    if (!token) return;
-    try {
-      setIsLoadingIntegrations(true);
-      const res = await fetch("/api/v1/waba/integrations", {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!res.ok) {
-        throw new Error("Failed to load WhatsApp accounts");
-      }
-      const data: WabaIntegration[] = await res.json();
-      setIntegrations(data);
-      if (data.length > 0) {
-        setSelectedIntegration((prev) => {
-          if (prev && data.some((item) => item.id === prev.id)) {
-            return prev;
-          }
-          return data[0];
-        });
-      } else {
-        setSelectedIntegration(null);
-      }
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Error loading WhatsApp accounts");
-    } finally {
-      setIsLoadingIntegrations(false);
-    }
-  }, [token]);
 
   const fetchTemplates = useCallback(async () => {
     if (!token || !selectedIntegration) return;
@@ -101,10 +76,6 @@ export default function ClientTemplatesPage() {
       setIsLoadingTemplates(false);
     }
   }, [token, selectedIntegration]);
-
-  useEffect(() => {
-    fetchIntegrations();
-  }, [fetchIntegrations]);
 
   useEffect(() => {
     if (selectedIntegration) {
@@ -238,10 +209,7 @@ export default function ClientTemplatesPage() {
             <div className="relative">
               <select
                 value={selectedIntegration?.id}
-                onChange={(e) => {
-                  const found = integrations.find((item) => item.id === e.target.value);
-                  if (found) setSelectedIntegration(found);
-                }}
+                onChange={(e) => selectIntegration(e.target.value)}
                 className="py-2.5 pl-3.5 pr-8 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-800 appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-orange-500/20"
               >
                 {integrations.map((account) => (

@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import Script from "next/script";
 import { Outfit, Plus_Jakarta_Sans } from "next/font/google";
 import { useAuth } from "@/context/AuthContext";
+import { useWaba } from "@/context/WabaContext";
 import {
     CheckCircle2,
     Smartphone,
@@ -73,6 +74,7 @@ const GRAPHQL_ENDPOINT =
 
 export default function ClientIntegrationsPage() {
     const { token } = useAuth();
+    const { refreshIntegrations } = useWaba();
     const [integrations, setIntegrations] = useState<WabaIntegration[]>([]);
     const [isLoadingStatus, setIsLoadingStatus] = useState(true);
     const [isRefreshing, setIsRefreshing] = useState(false);
@@ -327,6 +329,7 @@ export default function ClientIntegrationsPage() {
                     );
                     return [data.connectWaba, ...filtered];
                 });
+                void refreshIntegrations();
                 setSuccessMsg(
                     `${data.connectWaba.businessName ||
                     data.connectWaba.phoneNumber ||
@@ -383,6 +386,7 @@ export default function ClientIntegrationsPage() {
             );
             setIntegrations((prev) => prev.filter((item) => item.id !== id));
             setSelectedAccount(null);
+            void refreshIntegrations();
             setSuccessMsg(
                 `Disconnected ${target?.businessName || target?.phoneNumber || "WhatsApp account"
                 }.`
@@ -941,6 +945,7 @@ export default function ClientIntegrationsPage() {
                             prev.map((item) => (item.id === updated.id ? updated : item))
                         );
                         setSelectedAccount(updated);
+                        void refreshIntegrations();
                         setSuccessMsg(`Switched WABA linkage to ${updated.wabaId}`);
                     }}
                     onClose={() => setSelectedAccount(null)}
