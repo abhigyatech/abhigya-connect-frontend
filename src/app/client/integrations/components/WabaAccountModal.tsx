@@ -128,6 +128,7 @@ interface WabaAccountModalProps {
   copiedField: string | null;
   onCopy: (key: string, value: string) => void;
   onDisconnect: (id: string) => void;
+  onUpdated: (updated: WabaIntegrationItem) => void;
   onClose: () => void;
   formatDate: (iso: string) => string;
 }
@@ -141,11 +142,19 @@ export function WabaAccountModal({
   copiedField,
   onCopy,
   onDisconnect,
+  onUpdated,
   onClose,
   formatDate,
 }: WabaAccountModalProps) {
   const [activeTab, setActiveTab] = useState<"overview" | "profile">("overview");
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
+
+  const [isSwitchingWaba, setIsSwitchingWaba] = useState(false);
+  const [nextWabaId, setNextWabaId] = useState(account.wabaId);
+  const [nextPhoneId, setNextPhoneId] = useState("");
+  const [isSavingLink, setIsSavingLink] = useState(false);
+  const [linkError, setLinkError] = useState<string | null>(null);
+  const [linkSuccess, setLinkSuccess] = useState<string | null>(null);
 
   const [details, setDetails] = useState<WabaAccountDetails | null>(null);
   const [isLoadingDetails, setIsLoadingDetails] = useState(true);
@@ -236,6 +245,41 @@ export function WabaAccountModal({
       );
     } finally {
       setIsSavingProfile(false);
+    }
+  };
+
+  const handleSwitchWabaLink = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLinkError(null);
+    setLinkSuccess(null);
+
+    try {
+      setIsSavingLink(true);
+      const res = await fetch(`/api/v1/waba/integrations/${account.id}/link`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          wabaId: nextWabaId.trim(),
+          phoneNumberId: nextPhoneId.trim() || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data?.message || "Failed to switch WABA linkage");
+      }
+      onUpdated(data);
+      setIsSwitchingWaba(false);
+      setNextPhoneId("");
+      setLinkSuccess("WABA & Phone Number linkage updated successfully.");
+    } catch (err) {
+      setLinkError(
+        err instanceof Error ? err.message : "Error updating WABA linkage"
+      );
+    } finally {
+      setIsSavingLink(false);
     }
   };
 
@@ -472,19 +516,33 @@ export function WabaAccountModal({
                     <ShieldCheck className="w-3.5 h-3.5 text-slate-400" />
                     WABA ID
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => onCopy("wabaId", account.wabaId)}
-                    className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white ring-1 ring-slate-200/80 font-mono text-slate-800 hover:text-orange-600 hover:ring-orange-300 transition-all cursor-pointer"
-                    title="Copy WABA ID"
-                  >
-                    <span>{account.wabaId}</span>
-                    {copiedField === "wabaId" ? (
-                      <Check className="w-3.5 h-3.5 text-emerald-600" />
-                    ) : (
-                      <Copy className="w-3.5 h-3.5 text-slate-400" />
-                    )}
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onCopy("wabaId", account.wabaId)}
+                      className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white ring-1 ring-slate-200/80 font-mono text-slate-800 hover:text-orange-600 hover:ring-orange-300 transition-all cursor-pointer"
+                      title="Copy WABA ID"
+                    >
+                      <span>{account.wabaId}</span>
+                      {copiedField === "wabaId" ? (
+                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5 text-slate-400" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLinkError(null);
+                        setLinkSuccess(null);
+                        setNextWabaId(account.wabaId);
+                        setIsSwitchingWaba((prev) => !prev);
+                      }}
+                      className="px-2 py-1 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-700 ring-1 ring-orange-200/80 text-[11px] font-bold transition-colors cursor-pointer"
+                    >
+                      {isSwitchingWaba ? "Cancel" : "Switch"}
+                    </button>
+                  </div>
                 </div>
 
                 {account.createdAt && (
@@ -499,6 +557,89 @@ export function WabaAccountModal({
                   </div>
                 )}
               </div>
+
+              {linkSuccess && (
+                <div className="flex items-start gap-2 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs">
+                  <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
+                  <span>{linkSuccess}</span>
+                </div>
+              )}
+
+              {isSwitchingWaba && (
+                <form
+                  onSubmit={handleSwitchWabaLink}
+                  className="p-4 rounded-2xl bg-orange-50/50 ring-1 ring-orange-200/80 space-y-3 text-xs"
+                >
+                  <div>
+                    <h4 className="font-bold text-slate-900">
+                      Switch WABA / Re-link Phone Number
+                    </h4>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Enter the target WABA ID. Leave Phone Number ID blank to auto-select from that WABA.
+                    </p>
+                  </div>
+
+                  {linkError && (
+                    <div className="flex items-start gap-2 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                      <span>{linkError}</span>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-bold text-slate-700">
+                        Target WABA ID *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. 1637615187824226"
+                        value={nextWabaId}
+                        onChange={(e) => setNextWabaId(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-mono text-xs focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-bold text-slate-700">
+                        Phone Number ID (Optional)
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="Auto-detect from WABA"
+                        value={nextPhoneId}
+                        onChange={(e) => setNextPhoneId(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-mono text-xs focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      disabled={isSavingLink}
+                      onClick={() => setIsSwitchingWaba(false)}
+                      className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={isSavingLink}
+                      className="px-4 py-1.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      {isSavingLink ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          <span>Verifying...</span>
+                        </>
+                      ) : (
+                        <span>Verify &amp; Switch</span>
+                      )}
+                    </button>
+                  </div>
+                </form>
+              )}
 
               {confirmDisconnect ? (
                 <div className="p-3.5 rounded-2xl bg-rose-50 ring-1 ring-rose-200 space-y-3">

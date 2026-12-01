@@ -936,6 +936,13 @@ export default function ClientIntegrationsPage() {
                     copiedField={copiedField}
                     onCopy={handleCopy}
                     onDisconnect={handleDisconnect}
+                    onUpdated={(updated) => {
+                        setIntegrations((prev) =>
+                            prev.map((item) => (item.id === updated.id ? updated : item))
+                        );
+                        setSelectedAccount(updated);
+                        setSuccessMsg(`Switched WABA linkage to ${updated.wabaId}`);
+                    }}
                     onClose={() => setSelectedAccount(null)}
                     formatDate={formatDate}
                 />
