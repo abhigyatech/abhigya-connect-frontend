@@ -7,6 +7,7 @@ import Image from "next/image";
 import { Outfit } from "next/font/google";
 import { useAuth } from "@/context/AuthContext";
 import { WabaProvider, useWaba } from "@/context/WabaContext";
+import { BackButton } from "@/components/layout/BackButton";
 import {
   LayoutDashboard,
   Blocks,
@@ -506,6 +507,8 @@ export default function ClientLayout({
               >
                 <Menu className="w-5 h-5" />
               </button>
+
+              <BackButton fallbackHref="/client/dashboard" />
 
               <span
                 className={`${outfit.className} lg:hidden text-lg font-bold tracking-tight bg-gradient-to-r from-orange-600 via-amber-500 to-orange-500 bg-clip-text text-transparent select-none`}
