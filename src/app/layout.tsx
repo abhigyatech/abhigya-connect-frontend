@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { AuthProvider } from "@/context/AuthContext";
+import { ToastProvider } from "@/context/ToastContext";
 import QueryProvider from "@/providers/QueryProvider";
 import AppShell from "@/components/layout/AppShell";
 import "./globals.css";
@@ -23,7 +24,9 @@ export default function RootLayout({
       <body className="min-h-screen bg-[#FAFAFA] text-slate-900 antialiased">
         <QueryProvider>
           <AuthProvider>
-            <AppShell>{children}</AppShell>
+            <ToastProvider>
+              <AppShell>{children}</AppShell>
+            </ToastProvider>
           </AuthProvider>
         </QueryProvider>
       </body>

@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { Outfit } from "next/font/google";
 import { useAuth } from "@/context/AuthContext";
+import { useToast } from "@/context/ToastContext";
 import {
   AlertCircle,
   CheckCircle2,
@@ -37,6 +38,7 @@ interface SmsSenderIdOption {
 
 export default function SmsTemplatesPage() {
   const { token } = useAuth();
+  const toast = useToast();
 
   const [templates, setTemplates] = useState<SmsTemplateItem[]>([]);
   const [senderIds, setSenderIds] = useState<SmsSenderIdOption[]>([]);
@@ -53,6 +55,20 @@ export default function SmsTemplatesPage() {
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (errorMsg) {
+      toast.error(errorMsg);
+      setErrorMsg(null);
+    }
+  }, [errorMsg, toast]);
+
+  useEffect(() => {
+    if (successMsg) {
+      toast.success(successMsg);
+      setSuccessMsg(null);
+    }
+  }, [successMsg, toast]);
 
   const fetchAll = useCallback(async () => {
     if (!token) return;

@@ -5,6 +5,7 @@ import Script from "next/script";
 import { Outfit, Plus_Jakarta_Sans } from "next/font/google";
 import { useAuth } from "@/context/AuthContext";
 import { useWaba } from "@/context/WabaContext";
+import { useToast } from "@/context/ToastContext";
 import {
     CheckCircle2,
     Smartphone,
@@ -74,6 +75,7 @@ const GRAPHQL_ENDPOINT =
 
 export default function ClientIntegrationsPage() {
     const { token } = useAuth();
+    const toast = useToast();
     const { refreshIntegrations } = useWaba();
     const [integrations, setIntegrations] = useState<WabaIntegration[]>([]);
     const [isLoadingStatus, setIsLoadingStatus] = useState(true);
@@ -86,6 +88,20 @@ export default function ClientIntegrationsPage() {
         useState<WabaIntegration | null>(null);
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
     const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (errorMsg) {
+            toast.error(errorMsg);
+            setErrorMsg(null);
+        }
+    }, [errorMsg, toast]);
+
+    useEffect(() => {
+        if (successMsg) {
+            toast.success(successMsg);
+            setSuccessMsg(null);
+        }
+    }, [successMsg, toast]);
     const [sdkReady, setSdkReady] = useState(false);
     const [copiedField, setCopiedField] = useState<string | null>(null);
     const [searchQuery, setSearchQuery] = useState("");

@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
 import { Outfit } from "next/font/google";
 import { useAuth } from "@/context/AuthContext";
+import { useToast } from "@/context/ToastContext";
 import {
   AlertCircle,
   CheckCircle2,
@@ -46,6 +47,7 @@ interface SmsCampaignLogItem {
 
 export default function SendSmsCampaignPage() {
   const { token } = useAuth();
+  const toast = useToast();
 
   const [isConnected, setIsConnected] = useState<boolean | null>(null);
   const [senderIds, setSenderIds] = useState<SmsSenderIdOption[]>([]);
@@ -63,6 +65,20 @@ export default function SendSmsCampaignPage() {
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (errorMsg) {
+      toast.error(errorMsg);
+      setErrorMsg(null);
+    }
+  }, [errorMsg, toast]);
+
+  useEffect(() => {
+    if (successMsg) {
+      toast.success(successMsg);
+      setSuccessMsg(null);
+    }
+  }, [successMsg, toast]);
 
   const fetchData = useCallback(async () => {
     if (!token) return;

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Outfit } from "next/font/google";
 import { useAuth } from "@/context/AuthContext";
 import { useWaba } from "@/context/WabaContext";
+import { useToast } from "@/context/ToastContext";
 import {
   FileText,
   Plus,
@@ -30,6 +31,7 @@ const outfit = Outfit({ subsets: ["latin"] });
 
 export default function ClientTemplatesPage() {
   const { token } = useAuth();
+  const toast = useToast();
   const {
     integrations,
     selectedIntegration,
@@ -50,6 +52,20 @@ export default function ClientTemplatesPage() {
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (errorMsg) {
+      toast.error(errorMsg);
+      setErrorMsg(null);
+    }
+  }, [errorMsg, toast]);
+
+  useEffect(() => {
+    if (successMsg) {
+      toast.success(successMsg);
+      setSuccessMsg(null);
+    }
+  }, [successMsg, toast]);
 
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [editingTemplate, setEditingTemplate] = useState<MetaTemplate | null>(null);
